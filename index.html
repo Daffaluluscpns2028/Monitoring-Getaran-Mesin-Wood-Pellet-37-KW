@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Monitoring Getaran Mesin Wood Pellet 37 kW</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <!-- SIDEBAR KIRI TETAP -->
+  <aside class="sidebar">
+    <div>
+      <div class="brand">
+        <div class="brand-badge">MP</div>
+        <div>
+          <h1>Mesin-Pellet</h1>
+          <p>Vibration Monitoring</p>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-btn active" data-page="dashboard">Dashboard Utama</button>
+        <button class="nav-btn" data-page="history">Riwayat History</button>
+        <button class="nav-btn" data-page="dataset">Dataset</button>
+        <button class="nav-btn" data-page="sop">SOP</button>
+      </nav>
+    </div>
+
+    <div class="sidebar-footer">
+      <span class="iso-pill">Acuan: ISO 10816-3</span>
+      <small>Wood Pellet Machine • 37 kW</small>
+    </div>
+  </aside>
+
+  <!-- AREA KONTEN -->
+  <div class="workspace">
+    <!-- HEADER 3 BAGIAN -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <h2>Sistem Monitoring Getaran Mesin Wood Pellet 37 kW</h2>
+      </div>
+
+      <div class="topbar-center">
+        <div class="clock-pill">
+          <span class="pulse-dot" id="liveDot"></span>
+          <span id="dateDisplay">-</span>
+          <span class="divider">|</span>
+          <span id="timeDisplay">--:--:--</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button class="btn-control" id="toggleStreamBtn">Pause</button>
+        <div class="profile-chip">
+          <div class="avatar">OP</div>
+          <div class="profile-info">
+            <strong>Operator Teknik</strong>
+            <span>Wood Pellet 37 kW</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- HALAMAN 1: DASHBOARD UTAMA -->
+    <main id="page-dashboard" class="page active">
+      <!-- 4 BLOK KONDISI SENSOR -->
+      <section class="sensor-grid">
+        <div class="sensor-card accent-green">
+          <div class="sensor-head">
+            <span class="sensor-zone">ZONA A</span>
+            <span class="dot dot-green"></span>
+          </div>
+          <div class="sensor-location">Bearing Motor DE</div>
+          <div class="sensor-value-row">
+            <span class="sensor-value" id="valA">0.00</span>
+            <span class="sensor-unit">mm/s</span>
+          </div>
+          <div class="sensor-status" id="statusA">Normal</div>
+        </div>
+
+        <div class="sensor-card accent-yellow">
+          <div class="sensor-head">
+            <span class="sensor-zone">ZONA B</span>
+            <span class="dot dot-yellow"></span>
+          </div>
+          <div class="sensor-location">Bearing Poros Utama</div>
+          <div class="sensor-value-row">
+            <span class="sensor-value" id="valB">0.00</span>
+            <span class="sensor-unit">mm/s</span>
+          </div>
+          <div class="sensor-status" id="statusB">Normal</div>
+        </div>
+
+        <div class="sensor-card accent-red">
+          <div class="sensor-head">
+            <span class="sensor-zone">ZONA C</span>
+            <span class="dot dot-red"></span>
+          </div>
+          <div class="sensor-location">Housing Gearbox</div>
+          <div class="sensor-value-row">
+            <span class="sensor-value" id="valC">0.00</span>
+            <span class="sensor-unit">mm/s</span>
+          </div>
+          <div class="sensor-status" id="statusC">Normal</div>
+        </div>
+
+        <div class="sensor-card accent-rms">
+          <div class="sensor-head">
+            <span class="sensor-zone">RMS</span>
+            <span class="rms-tag">OVERALL</span>
+          </div>
+          <div class="sensor-location">Nilai RMS Getaran</div>
+          <div class="sensor-value-row">
+            <span class="sensor-value" id="valRMS">0.00</span>
+            <span class="sensor-unit">mm/s</span>
+          </div>
+          <div class="sensor-status">ISO 10816-3</div>
+        </div>
+      </section>
+
+      <!-- GRAFIK PEMANTAUAN GETARAN (LEBAR & TINGGI) -->
+      <section class="chart-panel">
+        <div class="chart-header">
+          <div>
+            <h3>Time Domain Analysis (Kecepatan Getaran Real-Time)</h3>
+            <p>Kurva Zona A (Hijau), Zona B (Kuning), dan Zona C (Merah) dengan Batas Acuan ISO 10816-3</p>
+          </div>
+          <div class="iso-legend">
+            <span class="tag-iso">Baik &lt; 1.8 mm/s</span>
+            <span class="tag-iso">Waspada 1.8 – 4.5 mm/s</span>
+            <span class="tag-iso">Tidak Normal &gt; 4.5 mm/s</span>
+          </div>
+        </div>
+        <div class="chart-box">
+          <canvas id="vibChart"></canvas>
+        </div>
+      </section>
+
+      <!-- 3 BLOK SEJAJAR DI BAWAH GRAFIK -->
+      <section class="bottom-grid">
+        <div class="info-card">
+          <div class="info-header">
+            <h4>Jangka Panjang</h4>
+            <span class="pill" id="longTermBadge">Stabil</span>
+          </div>
+          <p class="info-body" id="longTermText">-</p>
+        </div>
+
+        <div class="info-card">
+          <div class="info-header">
+            <h4>Jangka Pendek</h4>
+            <span class="pill" id="shortTermBadge">Normal</span>
+          </div>
+          <p class="info-body" id="shortTermText">-</p>
+        </div>
+
+        <div class="info-card notif-panel" id="notifCard">
+          <div class="info-header">
+            <h4>Notifikasi</h4>
+            <span class="pill" id="notifBadge">Normal</span>
+          </div>
+          <div class="notif-content" id="notifContent"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- HALAMAN 2: RIWAYAT HISTORY -->
+    <main id="page-history" class="page">
+      <section class="panel-card">
+        <div class="panel-top">
+          <div>
+            <h3>Riwayat History Pembacaan Sensor</h3>
+            <p>Data historis Zona A, Zona B, Zona C, RMS, dan kondisi mesin.</p>
+          </div>
+          <div class="filter-group">
+            <select id="historyFilter" class="input-field">
+              <option value="ALL">Semua Kondisi</option>
+              <option value="NORMAL">Normal</option>
+              <option value="PERINGATAN">Waspada</option>
+              <option value="BAHAYA">Tidak Normal</option>
+            </select>
+            <button class="btn-outline" id="clearHistoryBtn">Hapus Riwayat</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Waktu</th>
+                <th>Zona A (mm/s)</th>
+                <th>Zona B (mm/s)</th>
+                <th>Zona C (mm/s)</th>
+                <th>RMS (mm/s)</th>
+                <th>Kondisi</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- HALAMAN 3: DATASET & GOOGLE SHEETS -->
+    <main id="page-dataset" class="page">
+      <section class="panel-card">
+        <div class="panel-top">
+          <div>
+            <h3>Dataset Pembacaan Sensor &amp; Google Sheets</h3>
+            <p>Unduh dataset (.CSV) atau hubungkan pengiriman data ke Google Sheets.</p>
+          </div>
+          <button class="btn-primary" id="downloadCsvBtn">Unduh Dataset (.CSV)</button>
+        </div>
+
+        <!-- PANEL KONEKSI GOOGLE SHEETS -->
+        <div class="gsheet-box">
+          <div>
+            <strong>Integrasi Google Sheets (Web App Apps Script)</strong>
+            <p>Tempelkan URL Web App Google Apps Script untuk menyimpan rekaman sensor ke Google Sheets.</p>
+          </div>
+          <div class="gsheet-form">
+            <input
+              type="url"
+              id="gsheetUrlInput"
+              class="input-field"
+              placeholder="https://script.google.com/macros/s/.../exec"
+            />
+            <label class="checkbox-inline">
+              <input type="checkbox" id="gsheetAutoSyncChk" />
+              Auto-Sync (tiap 5 detik)
+            </label>
+            <button class="btn-outline" id="saveGsheetBtn">Simpan URL</button>
+            <button class="btn-primary" id="syncGsheetBtn">Kirim Sekarang</button>
+          </div>
+          <small id="gsheetStatus" class="status-note">Status: Belum terhubung ke Google Sheets.</small>
+        </div>
+
+        <div class="table-wrap" style="margin-top: 16px;">
+          <table>
+            <thead>
+              <tr>
+                <th>No</th>
+                <th>Tanggal</th>
+                <th>Waktu</th>
+                <th>Zona A (mm/s)</th>
+                <th>Zona B (mm/s)</th>
+                <th>Zona C (mm/s)</th>
+                <th>RMS (mm/s)</th>
+              </tr>
+            </thead>
+            <tbody id="datasetTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- HALAMAN 4: SOP -->
+    <main id="page-sop" class="page">
+      <section class="panel-card">
+        <div class="panel-top">
+          <div>
+            <h3>SOP — Mesin Wood Pellet 37 kW</h3>
+            <p>Penjelasan mesin, komponen sensor, cara kerja sistem, prosedur penanganan, dan dokumen PDF SOP.</p>
+          </div>
+          <label class="btn-primary upload-label">
+            Unggah Dokumen SOP (PDF)
+            <input type="file" id="sopPdfInput" accept="application/pdf" hidden />
+          </label>
+        </div>
+
+        <div class="sop-grid">
+          <div class="sop-box">
+            <h4>Mesin Wood Pellet 37 kW</h4>
+            <p>
+              Mesin pencetak pelet kayu berdaya <strong>37 kW</strong> dengan sistem penggerak motor, poros utama,
+              dan gearbox. Pemantauan getaran dilakukan untuk mendeteksi keausan atau ketidakseimbangan mekanis sejak dini.
+            </p>
+          </div>
+
+          <div class="sop-box">
+            <h4>Komponen &amp; Penempatan Sensor</h4>
+            <ul>
+              <li><strong>Zona A (Hijau):</strong> Bearing Motor DE.</li>
+              <li><strong>Zona B (Kuning):</strong> Bearing Poros Utama.</li>
+              <li><strong>Zona C (Merah):</strong> Housing Gearbox.</li>
+            </ul>
+          </div>
+
+          <div class="sop-box">
+            <h4>Cara Kerja Sistem</h4>
+            <p>
+              Nilai kecepatan getaran (<strong>mm/s</strong>) dari Zona A, B, dan C dibaca secara berkala, dihitung
+              nilai <strong>RMS</strong>-nya, diplot pada grafik <em>Time Domain Analysis</em>, lalu dievaluasi berdasarkan
+              standar <strong>ISO 10816-3</strong>.
+            </p>
+          </div>
+
+          <div class="sop-box">
+            <h4>Prosedur Penanganan Gangguan</h4>
+            <ul>
+              <li><strong>Normal (&lt; 1.80 mm/s):</strong> Operasi berjalan normal.</li>
+              <li><strong>Waspada (1.80 – 4.50 mm/s):</strong> Periksa pelumasan, baut pengikat, dan kesejajaran komponen.</li>
+              <li><strong>Tidak Normal (&gt; 4.50 mm/s):</strong> Segera periksa atau hentikan beban mesin dan lakukan perbaikan sesuai dokumen SOP PDF.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="pdf-viewer-wrap">
+          <div class="pdf-empty" id="pdfEmptyState">
+            Belum ada file PDF SOP yang diunggah. Klik <strong>"Unggah Dokumen SOP (PDF)"</strong> untuk menampilkannya di sini.
+          </div>
+          <iframe id="sopPdfFrame" title="Dokumen SOP PDF" class="pdf-frame hidden"></iframe>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="js/telegram.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
