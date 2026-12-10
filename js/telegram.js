@@ -1,84 +1,91 @@
-const TG_CONFIG = {
-  token: '9032400943:AAGHp0j2GsJ-PS-XfNrV9WkoH1Qz2HQ80vw',
-  chatId: '5708674999',
-  enabled: true,
-  cooldownMs: 20000 // Jeda 20 detik antar pengiriman
+// js/telegram.js
+const TELEGRAM_CONFIG = {
+  botToken: "9032400943:AAGHp0j2GsJ-PS-XfNrV9MkoHQz2HQ80vw",
+  chatId: "5708674999",
+  cooldownMs: 5 * 60 * 1000 // Jeda minimal 5 menit jika status sama
 };
 
-let lastSentTime = 0;
-let lastSentKey = '';
+// Menyimpan jejak status terakhir per kunci agar tidak spam saat kondisi belum berubah
+const telegramAlertState = {
+  lastSignature: "",
+  lastSentAt: 0
+};
 
-function formatPesanNotifikasi(sample, teksPeringatan) {
-  return [
-    'NOTIFIKASI GETARAN - WOOD PELLET 37 kW',
-    '------------------------------------',
-    `Waktu  : ${sample.date} | ${sample.time}`,
-    `RMS    : ${Number(sample.rms).toFixed(2)} mm/s`,
-    `Zona A : ${Number(sample.a).toFixed(2)} mm/s`,
-    `Zona B : ${Number(sample.b).toFixed(2)} mm/s`,
-    `Zona C : ${Number(sample.c).toFixed(2)} mm/s`,
-    '------------------------------------',
-    `Pesan  : ${teksPeringatan}`
-  ].join('\n');
-}
-
-function kirimLangsungKeTelegram(teksPesan, paksa = false) {
-  if (!TG_CONFIG.enabled) return false;
-
-  const token = String(TG_CONFIG.token || '').trim();
-  const chatId = String(TG_CONFIG.chatId || '').trim();
-  const isi = String(teksPeringatan || teksPesan || '').trim();
-
-  if (!token || !chatId || !isi) {
-    console.warn('[Telegram] Token, Chat ID, atau isi pesan kosong.');
-    return false;
-  }
-
-  const sekarang = Date.now();
-  if (!paksa && sekarang - lastSentTime < TG_CONFIG.cooldownMs) {
-    return false;
-  }
-
-  const baseUrl = `https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`;
-  const params = new URLSearchParams({
-    chat_id: chatId,
-    text: isi
+function formatTimestampID(dateObj = new Date()) {
+  return dateObj.toLocaleString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit"
   });
-
-  if (navigator.sendBeacon) {
-    const blob = new Blob([params.toString()], {
-      type: 'application/x-www-form-urlencoded;charset=UTF-8'
-    });
-    navigator.sendBeacon(baseUrl, blob);
-  }
-
-  const img = new Image();
-  img.src = `${baseUrl}?${params.toString()}`;
-
-  lastSentTime = sekarang;
-  console.info('[Telegram] Notifikasi dikirim ke chat:', chatId);
-  return true;
 }
 
-function sinkronNotifikasiLayarKeTelegram(sample, alerts) {
-  const notifBox = document.getElementById('notifContent');
-  if (!notifBox || !sample) return;
-
-  const teksLayar = notifBox.innerText.trim();
-  const adaAlert = Array.isArray(alerts) && alerts.length > 0;
-
-  if (!teksLayar || !adaAlert) {
-    lastSentKey = '';
-    return;
-  }
-
-  const keySaatIni = `${teksLayar}|${alerts.join(',')}`;
+/**
+ * Mengirim pesan ke Telegram API.
+ * Mengembalikan objek { ok: boolean, reason?: string, data?: object }
+ */
+async function kirimNotifikasiTelegram({
+  zona = "Tidak Diketahui",
+  nilaiMmPerS = 0,
+  status = "Normal",
+  catatan = "",
+  waktu = formatTimestampID(),
+  paksaKirim = false
+}) {
+  const nilaiFormatted = Number(nilaiMmPerS).toFixed(2);
+  const statusBersih = String(status).trim();
+  const signature = `${zona}|${statusBersih}`;
   const sekarang = Date.now();
-  if (keySaatIni === lastSentKey && sekarang - lastSentTime < TG_CONFIG.cooldownMs) {
-    return;
+
+  const statusSama = signature === telegramAlertState.lastSignature;
+  const masihCooldown = sekarang - telegramAlertState.lastSentAt < TELEGRAM_CONFIG.cooldownMs;
+
+  // Cegah pengiriman berulang saat zona dan status kondisi belum berubah
+  if (!paksaKirim && statusSama && masihCooldown) {
+    return { ok: false, reason: "duplicate_status_or_cooldown" };
   }
 
-  lastSentKey = keySaatIni;
-  const pesan = formatPesanNotifikasi(sample, teksLayar);
-  kirimLangsungKeTelegram(pesan, false);
+  const barisCatatan = catatan ? `\nKeterangan: ${catatan}` : "";
+  const teksPesan = [
+    "PERINGATAN GETARAN MESIN WOOD PELLET 37 kW",
+    `Zona / Parameter: ${zona}`,
+    `Nilai Getaran: ${nilaiFormatted} mm/s`,
+    `Status Kondisi: ${statusBersih}`,
+    `Waktu Kejadian: ${waktu}${barisCatatan}`
+  ].join("\n");
+
+  const endpoint = `https://api.telegram.org/bot${TELEGRAM_CONFIG.botToken}/sendMessage`;
+
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        chat_id: TELEGRAM_CONFIG.chatId,
+        text: teksPesan
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.ok) {
+      console.error("Gagal mengirim notifikasi Telegram:", result);
+      return { ok: false, reason: "telegram_api_error", data: result };
+    }
+
+    telegramAlertState.lastSignature = signature;
+    telegramAlertState.lastSentAt = sekarang;
+
+    return { ok: true, data: result };
+  } catch (error) {
+    console.error("Kesalahan jaringan saat mengirim ke Telegram:", error);
+    return { ok: false, reason: "network_error", data: error };
+  }
 }
+
+// Mengekspos ke window agar mudah dipanggil dari js/app.js
+window.kirimNotifikasiTelegram = kirimNotifikasiTelegram;
