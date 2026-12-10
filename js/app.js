@@ -141,41 +141,66 @@ function zoneLabel(val) {
   return 'Normal (< 1.8 mm/s)';
 }
 
+function getZonaDominan(sample) {
+  const daftar = [
+    { label: 'Zona A (Bearing Motor DE)', nilai: sample.a },
+    { label: 'Zona B (Bearing Poros Utama)', nilai: sample.b },
+    { label: 'Zona C (Housing Gearbox)', nilai: sample.c }
+  ];
+  return daftar.sort((x, y) => y.nilai - x.nilai)[0];
+}
+
+function getZonaDominanJangkaPanjang(slice) {
+  if (!slice.length) return { label: 'Zona A', rata: 0 };
+  const avgA = slice.reduce((s, r) => s + r.a, 0) / slice.length;
+  const avgB = slice.reduce((s, r) => s + r.b, 0) / slice.length;
+  const avgC = slice.reduce((s, r) => s + r.c, 0) / slice.length;
+
+  const daftar = [
+    { label: 'Zona A (Bearing Motor DE)', rata: avgA },
+    { label: 'Zona B (Bearing Poros Utama)', rata: avgB },
+    { label: 'Zona C (Housing Gearbox)', rata: avgC }
+  ];
+  return daftar.sort((x, y) => y.rata - x.rata)[0];
+}
+
 function updateBottomBlocks(sample) {
   const longSlice = logs.slice(0, 20);
   const avgRms = longSlice.reduce((sum, r) => sum + r.rms, 0) / longSlice.length;
+  const zonaPanjang = getZonaDominanJangkaPanjang(longSlice);
 
   const longBadge = document.getElementById('longTermBadge');
   const longText = document.getElementById('longTermText');
   if (avgRms > 4.5) {
     longBadge.textContent = 'Tidak Normal';
     longBadge.className = 'pill pill-alert';
-    longText.textContent = `Rata-rata getaran jangka panjang (${avgRms.toFixed(2)} mm/s) melewati batas ISO 10816-3.`;
+    longText.textContent = `Rata-rata getaran jangka panjang (${avgRms.toFixed(2)} mm/s) melewati batas ISO 10816-3, tertinggi pada ${zonaPanjang.label} (${zonaPanjang.rata.toFixed(2)} mm/s).`;
   } else if (avgRms >= 1.8) {
     longBadge.textContent = 'Waspada';
     longBadge.className = 'pill pill-warn';
-    longText.textContent = `Tren rata-rata jangka panjang berada di ${avgRms.toFixed(2)} mm/s. Pantau keausan komponen secara berkala.`;
+    longText.textContent = `Tren rata-rata jangka panjang berada di ${avgRms.toFixed(2)} mm/s, tertinggi pada ${zonaPanjang.label} (${zonaPanjang.rata.toFixed(2)} mm/s). Pantau keausan komponen secara berkala.`;
   } else {
     longBadge.textContent = 'Stabil';
     longBadge.className = 'pill';
-    longText.textContent = `Rata-rata pemantauan jangka panjang ${avgRms.toFixed(2)} mm/s. Kondisi mesin stabil.`;
+    longText.textContent = `Rata-rata pemantauan jangka panjang ${avgRms.toFixed(2)} mm/s (tertinggi ${zonaPanjang.label}: ${zonaPanjang.rata.toFixed(2)} mm/s). Kondisi mesin stabil.`;
   }
 
-  const maxNow = Math.max(sample.a, sample.b, sample.c);
+  const zonaPendek = getZonaDominan(sample);
+  const maxNow = zonaPendek.nilai;
   const shortBadge = document.getElementById('shortTermBadge');
   const shortText = document.getElementById('shortTermText');
   if (maxNow > 4.5) {
     shortBadge.textContent = 'Tidak Normal';
     shortBadge.className = 'pill pill-alert';
-    shortText.textContent = `Lonjakan sesaat terdeteksi hingga ${maxNow.toFixed(2)} mm/s pada pembacaan saat ini.`;
+    shortText.textContent = `Lonjakan sesaat terdeteksi hingga ${maxNow.toFixed(2)} mm/s pada ${zonaPendek.label} pada pembacaan saat ini.`;
   } else if (maxNow >= 1.8) {
     shortBadge.textContent = 'Waspada';
     shortBadge.className = 'pill pill-warn';
-    shortText.textContent = `Pembacaan sesaat mencapai ${maxNow.toFixed(2)} mm/s. Amati fluktuasi beban mesin.`;
+    shortText.textContent = `Pembacaan sesaat mencapai ${maxNow.toFixed(2)} mm/s pada ${zonaPendek.label}. Amati fluktuasi beban mesin.`;
   } else {
     shortBadge.textContent = 'Normal';
     shortBadge.className = 'pill';
-    shortText.textContent = `Pembacaan sesaat Zona A, B, dan C normal (maksimum ${maxNow.toFixed(2)} mm/s).`;
+    shortText.textContent = `Pembacaan sesaat Zona A, B, dan C normal (maksimum ${maxNow.toFixed(2)} mm/s pada ${zonaPendek.label}).`;
   }
 
   // Notifikasi di web: kosong saat normal; peringatan saat getaran tidak normal (> 4.5 mm/s)
@@ -229,7 +254,7 @@ function pushSensorData() {
   logs.unshift(sample);
   saveLogs();
 
-  // Kirim notifikasi langsung ke Telegram (tanpa tampil di web)
+  // Kirim notifikasi langsung ke Telegram
   if (typeof cekNotifikasiTelegram === 'function') {
     cekNotifikasiTelegram(sample);
   }
